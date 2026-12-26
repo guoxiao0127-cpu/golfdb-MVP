@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>挥杆诊断 · Swing Lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e6ede7;color:#113e35;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:510px;margin:auto;background:#f7f8f2;min-height:100vh;padding:0 22px 32px;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between}
+header{height:80px;font-size:19px;letter-spacing:-.6px}
+b{display:flex;gap:9px;align-items:center}
+small,footer{font-size:12px;color:#60766e;letter-spacing:0}
+small{background:#e7eee4;border-radius:20px;padding:5px 11px}
+.hero{background:#0e4036;color:#fafbef;position:relative;overflow:hidden;border-radius:26px;padding:28px 24px 0}
+em{font:600 11px Arial;letter-spacing:2.2px;color:#d6f58a}
+h1{font-size:36px;line-height:1.25;margin:11px 0 8px;letter-spacing:1px}
+p{margin:0;font-size:14px;color:#60766e}
+.hero p{color:#d4e4da}
+.course{display:block;width:calc(100% + 48px);margin:-2px -24px 0}
+button,a{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;border:0;border-radius:17px;background:#123f35;color:white;font-family:inherit;font-size:17px;font-weight:600;height:58px;text-decoration:none;cursor:pointer}
+#choose{background:#ceef74;color:#123c31;margin-top:20px}
+.center{text-align:center;font-size:13px;margin:11px 0 0}
+h2{font-size:18px;margin:28px 0 14px}
+.row{justify-content:flex-start;gap:14px;margin:14px 0;font-size:14px}
+.row span{display:grid;place-items:center;border:1px solid #cbd9ce;width:32px;height:32px;border-radius:50%;font:600 12px Arial;flex:none}
+footer{border-top:1px solid #dbe3d9;margin-top:26px;padding-top:18px;justify-content:center;gap:6px}
+[hidden]{display:none!important}
+#error{color:#a04422}
+img{width:100%;border-radius:18px;display:block;margin-bottom:16px}
+.secondary{background:transparent;color:#174e41;margin-top:8px}
+#busy{text-align:center;padding:64px 0}
+.spinner{margin:auto;width:42px;height:42px;border:4px solid #dbe7d6;border-top-color:#166751;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+<main>
+<header><b><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="11" fill="#143f35"/><path d="M13 25V7l12 5-12 5" stroke="#d3f67b" stroke-width="2" fill="#d3f67b"/><ellipse cx="14" cy="25" rx="7" ry="2" stroke="white" fill="none"/></svg>Swing Lab</b><small>免登录 · 阅后即焚</small></header>
+<section id="start">
+<div class="hero">
+<em>GOLF &nbsp; / &nbsp; SWING ANALYSIS</em>
+<h1>高尔夫挥杆诊断</h1>
+<p>对照示范骨架，查看挥杆轨迹和练习建议</p>
+<svg class="course" viewBox="0 0 360 179" aria-hidden="true">
+<circle cx="280" cy="73" r="47" fill="#f7e5a8"/>
+<path fill="#397565" d="M0 58Q60 32 158 81T360 65V179H0"/>
+<path fill="#6f995d" d="M0 112Q98 95 169 81T360 104V179H0"/>
+<path fill="#275f45" d="M0 79Q87 79 190 117T360 126V179H0"/>
+<path fill="#a3c960" d="M360 98Q202 81 123 125T0 148V179H360"/>
+<ellipse cx="225" cy="137" rx="116" ry="25" fill="#d1e977" transform="rotate(-5 225 137)"/>
+<ellipse cx="230" cy="134" rx="12" ry="3" fill="#194834"/>
+<path d="M230 134V24" stroke="#fffbea" stroke-width="3"/>
+<path d="M231 24l46 14-46 15" fill="#ff754d"/>
+<ellipse cx="163" cy="149" rx="12" ry="2.5" fill="#8fa94a"/><circle cx="167" cy="143" r="6" fill="white"/>
+<path fill="#164d38" d="M0 128Q57 126 170 179H0"/>
+</svg></div>
+<input hidden id="file" type="file" accept=".mov,.mp4,video/mp4,video/quicktime">
+<button id="choose"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>选择视频并分析</button>
+<p class="center">MP4 / MOV · 最长 20 秒 · 最大 80 MB</p>
+<p id="error" class="center" role="alert"></p>
+<h2>怎样拍更准确？</h2>
+<div class="row"><span>01</span>正对身体或沿目标线从后方拍摄，全身入镜</div>
+<div class="row"><span>02</span>固定机位，保留一秒准备站姿、挥杆和收杆</div>
+</section>
+<section id="busy" hidden role="status"><div class="spinner"></div><h2>正在分析挥杆…</h2><p>正在上传并识别姿态，请保持页面打开</p><button class="secondary" id="cancel">取消分析</button></section>
+<section id="result" hidden>
+<img id="report" alt="挥杆诊断报告">
+<a id="save" download="swing-report.png">下载诊断长图</a>
+<p class="center">也可长按图片保存，刷新或离开后报告将消失</p>
+<button class="secondary" id="clear">清空并分析下一条</button>
+</section>
+<footer><svg width="15" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1L1 4v4q0 5 7 9 7-4 7-9V4Z"/><path d="M5 9l2 2 4-5"/></svg>分析完成即删除视频，报告仅在本页显示</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+let url,task
+function show(id){
+  for(const key of ['start','busy','result']) el(key).hidden=key!==id
+  window.scrollTo(0,0)
+}
+function reset(){
+  if(task) task.abort()
+  task=null
+  el('file').value=''
+  el('error').textContent=''
+  el('report').removeAttribute('src')
+  el('save').removeAttribute('href')
+  if(url) URL.revokeObjectURL(url)
+  url=null
+  show('start')
+}
+window.addEventListener('pagehide',reset)
+el('clear').onclick=el('cancel').onclick=reset
+el('choose').onclick=()=>el('file').click()
+el('file').onchange=async event=>{
+  const file=event.target.files[0]
+  reset()
+  if(!file)return
+  const current=task=new AbortController()
+  try{
+    if(file.size>80*1024*1024)throw Error('文件超过 80 MB')
+    show('busy')
+    const response=await fetch('/analyze',{method:'POST',body:file,signal:current.signal,cache:'no-store'})
+    if(!response.ok)throw Error((await response.json()).detail)
+    const blob=await response.blob()
+    if(task!==current)return
+    url=URL.createObjectURL(blob)
+    el('save').href=el('report').src=url
+    show('result')
+  }catch(error){
+    if(task!==current)return
+    reset()
+    el('error').textContent=error instanceof TypeError?'连接失败，请检查网络并重试':error.message
+  }
+}
+</script>
+</html>
