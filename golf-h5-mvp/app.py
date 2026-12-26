@@ -20,6 +20,10 @@ async def private(request, call_next):
     except Exception:
         response = JSONResponse({"detail": "分析失败，请换一段视频重试"}, 500)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=()"
     return response
 
 
@@ -30,19 +34,26 @@ def home():
 
 @app.post("/analyze")
 async def diagnose(request: Request):
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        raise HTTPException(403, "请在本站上传")
+    if slots.locked():
+        raise HTTPException(429, "分析繁忙，请稍后重试")
     async with slots:
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False, prefix="swing-") as f:
             try:
-                async for chunk in request.stream():
-                    if f.tell() + len(chunk) > limit:
-                        raise HTTPException(413, "文件超过 80 MB")
-                    f.write(chunk)
+                async with asyncio.timeout(100):
+                    async for chunk in request.stream():
+                        if f.tell() + len(chunk) > limit:
+                            raise HTTPException(413, "文件超过 80 MB")
+                        f.write(chunk)
                 f.close()
                 with open(f.name, "rb") as source:
                     if source.read(12)[4:8] not in (b"ftyp", b"moov", b"mdat", b"wide"):
                         raise HTTPException(415, "请选择 MP4 或 MOV 视频")
                 png = await run_in_threadpool(analyze, f.name)
                 return Response(png, media_type="image/png")
+            except TimeoutError as error:
+                raise HTTPException(408, "上传超时，请重试") from error
             except ValueError as error:
                 raise HTTPException(422, str(error)) from error
             finally:
