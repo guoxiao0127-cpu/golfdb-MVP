@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: golfdb-mvp
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ANALYSIS_SLOTS
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
