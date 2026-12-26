@@ -10,7 +10,7 @@ from analyzer import analyze
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 limit = 80 * 1024**2
-slots = asyncio.Semaphore(2)
+slots = asyncio.Semaphore(int(os.getenv("ANALYSIS_SLOTS", "2")))
 
 
 @app.middleware("http")
@@ -27,6 +27,11 @@ async def private(request, call_next):
     return response
 
 
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}
+
+
 @app.get("/")
 def home():
     return HTMLResponse(Path(__file__).with_name("templates").joinpath("index.html").read_text("utf8"))
@@ -39,18 +44,25 @@ async def diagnose(request: Request):
     if slots.locked():
         raise HTTPException(429, "分析繁忙，请稍后重试")
     async with slots:
-        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False, prefix="swing-") as f:
+        # Linux can reopen an anonymous file through procfs for both OpenCV passes.
+        anonymous = Path("/proc/self/fd").is_dir()
+        with (tempfile.TemporaryFile() if anonymous else
+              tempfile.NamedTemporaryFile(suffix=".mp4", delete=False, prefix="swing-")) as f:
             try:
                 async with asyncio.timeout(100):
                     async for chunk in request.stream():
                         if f.tell() + len(chunk) > limit:
                             raise HTTPException(413, "文件超过 80 MB")
                         f.write(chunk)
-                f.close()
-                with open(f.name, "rb") as source:
-                    if source.read(12)[4:8] not in (b"ftyp", b"moov", b"mdat", b"wide"):
-                        raise HTTPException(415, "请选择 MP4 或 MOV 视频")
-                png = await run_in_threadpool(analyze, f.name)
+                f.seek(0)
+                if f.read(12)[4:8] not in (b"ftyp", b"moov", b"mdat", b"wide"):
+                    raise HTTPException(415, "请选择 MP4 或 MOV 视频")
+                if anonymous:
+                    path = f"/proc/self/fd/{f.fileno()}"
+                else:
+                    path = f.name
+                    f.close()
+                png = await run_in_threadpool(analyze, path)
                 return Response(png, media_type="image/png")
             except TimeoutError as error:
                 raise HTTPException(408, "上传超时，请重试") from error
@@ -58,4 +70,5 @@ async def diagnose(request: Request):
                 raise HTTPException(422, str(error)) from error
             finally:
                 f.close()
-                os.unlink(f.name)
+                if not anonymous:
+                    os.unlink(f.name)

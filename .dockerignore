@@ -1,0 +1,7 @@
+**
+!golf-h5-mvp/
+golf-h5-mvp/**
+!golf-h5-mvp/*.py
+!golf-h5-mvp/requirements.txt
+!golf-h5-mvp/templates/
+!golf-h5-mvp/templates/index.html
